@@ -57,7 +57,7 @@ int main() {
 
     if(getcwd(prompt, sizeof(prompt)) != NULL){
 
-      printf("%s>", prompt);
+      printf("%s> ", prompt);
       
     } else {
 
