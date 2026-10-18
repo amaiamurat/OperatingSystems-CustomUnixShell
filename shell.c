@@ -183,11 +183,37 @@ int main() {
         perror("setenv");
       }
     }
-        // 3. Create a child process which will execute the command line input
-
-  
-        // 4. The parent process should wait for the child to complete unless its a background process
       
+    // 3. Create a child process which will execute the command line input
+
+    else {
+
+      pid_t pid = fork();
+
+      // Report an error if the child process cannot be created
+
+      if (pid < 0){
+        perror("fork");
+      } else if (pid == 0){
+        
+        // Replace the child process with the requested program
+        // execvp() searches the PATH env variable
+
+        execvp(arguments[0], arguments);
+
+        // If execvp() fails, execute:
+        perror(arguments[0]);
+        exit(EXIT_FAILURE);
+
+
+      } else{
+
+          // 4. The parent process should wait for the child to complete unless its a background process
+          waitpid(pid, NULL, 0);
+
+      }
+    }
+        
       
         // Hints (put these into Google):
         // man fork
@@ -201,7 +227,7 @@ int main() {
         // man dup2
         // man open
         // man pipes
-    }
+  }
     // This should never be reached.
     return -1;
 }
