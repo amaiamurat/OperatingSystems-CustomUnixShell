@@ -203,6 +203,14 @@ int main() {
 
     else {
 
+      bool background = false;
+
+      if (argc > 1 && strcmp(arguments[argc - 1], "&") == 0){
+
+        background = true;
+        arguments[argc - 1] = NULL;
+      }
+
       pid_t pid = fork();
 
       // Report an error if the child process cannot be created
@@ -225,8 +233,9 @@ int main() {
       } else{
 
           // 4. The parent process should wait for the child to complete unless its a background process
-          waitpid(pid, NULL, 0);
-
+          if (!background){
+            waitpid(pid, NULL, 0);
+          }
       }
     }
         
