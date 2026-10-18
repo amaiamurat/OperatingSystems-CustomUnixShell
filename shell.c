@@ -32,7 +32,7 @@ int main() {
 
     if(getcwd(prompt, sizeof(prompt)) != NULL){
 
-      printf("%s", prompt);
+      printf("%s>", prompt);
       
     } else {
 
@@ -177,10 +177,25 @@ int main() {
 
     else if (strcmp(arguments[0], "setenv") == 0){
 
-      if (argc < 3){
-        fprintf(stderr, "Usage: setenv NAME VALUE\n");
-      } else if (setenv(arguments[1], arguments[2], 1) != 0){
-        perror("setenv");
+      if (arguments[1] == NULL){
+        fprintf(stderr, "Usage: setenv NAME=VALUE\n");
+      } else {
+
+        char *equals = strchr(arguments[1], '=');
+
+        if (equals == NULL || equals == arguments[1]){
+          fprintf(stderr, "Usage: setenv NAME=VALUE\n");
+        } else{
+
+          // Seperate the var name from its value
+
+          *equals = '\0';
+
+          if (setenv(arguments[1], equals + 1, 1) != 0){
+            perror("setenv");
+          }
+
+        }
       }
     }
       
