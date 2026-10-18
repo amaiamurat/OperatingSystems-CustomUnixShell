@@ -13,7 +13,7 @@
 // Store the curr directory for the shell prompt
 
 char prompt[MAX_COMMAND_LINE_LEN];
-char delimiters[] = " \t\r\n";
+char delimiters[] = " \t\r\n|";
 
 extern char **environ;
 
@@ -88,6 +88,18 @@ int main() {
 			
     command_line[strcspn(command_line, "\n")] = '\0';
 
+    // Implement |
+    // Check if the cmd contains a pipe
+
+    char *pipe_position = strchr(command_line, '|');
+    char *second_cmd = NULL;
+
+    if (pipe_position != NULL){
+
+      *pipe_position = '\0';
+      second_cmd = pipe_position + 1;
+
+    }
     // 1. Tokenize the command line input (split it on whitespace)
 
     int argc = 0;
@@ -124,7 +136,7 @@ int main() {
     if (argc == 0){
       continue;
     }
-      
+
     // 2. Implement Built-In Commands
 
     // exit terminates the shell without creating a child process
@@ -235,29 +247,143 @@ int main() {
         background = true;
         arguments[argc - 1] = NULL;
       }
+      if (second_cmd != NULL){
 
-      pid_t pid = fork();
+        // Tokenize the cmd after the pipe
 
-      // Report an error if the child process cannot be created
+        char *second_arguments[MAX_COMMAND_LINE_ARGS];
+        int second_argc = 0;
 
-      if (pid < 0){
-        perror("fork");
-      } else if (pid == 0){
+        char *second_token = strtok(second_cmd, delimiters);
+
+        while (second_token != NULL && second_argc < MAX_COMMAND_LINE_ARGS - 1){
+
+          if (second_token[0] == '$'){
+
+            char *value = getenv(second_token + 1);
+
+            if (value != NULL){
+
+              second_arguments[second_argc] = value;
+              second_argc++;
+            }
+          } else{
+
+            second_arguments[second_argc] = second_token;
+            second_argc++;
+          }
+          second_token = strtok(NULL, delimiters);
+        }
+        second_arguments[second_argc] = NULL;
+        if (argc == 0 || second_argc == 0){
+          
+          fprintf(stderr, "Invalid pipe command\n");
+          continue;
+        }
+
+        // Create the pipe
+
+        int pipefd[2];
+
+        if (pipe(pipefd) == -1){
+          perror("pipe");
+          continue;
         
-        // Replace the child process with the requested program
-        // execvp() searches the PATH env variable
+        }
 
-        execvp(arguments[0], arguments);
+        // Create the first child process
 
-        // If execvp() fails, execute:
-        perror("execvp() failed");
-        fprintf(stderr, "An error occurred.\n");
-        exit(EXIT_FAILURE);
+        pid_t pid1 = fork();
 
+        if (pid1 < 0){
 
+          perror("fork");
+          close(pipefd[0]);
+          close(pipefd[1]);
+          continue;
+
+        }
+
+        if (pid1 == 0){
+          dup2(pipefd[1], STDOUT_FILENO);
+          close(pipefd[0]);
+          close(pipefd[1]);
+
+          execvp(arguments[0], arguments);
+          perror("execvp");
+          exit(EXIT_FAILURE);
+
+        }
+
+        // Create the second child process
+
+        pid_t pid2 = fork();
+        
+        if (pid2 < 0){
+
+          perror("fork");
+          close(pipefd[0]);
+          close(pipefd[1]);
+          waitpid(pid1, NULL, 0);
+          continue;
+
+        }
+        
+        // Read the first cmd's output as an input
+
+        if (pid2 == 0){
+
+          dup2(pipefd[0], STDIN_FILENO);
+
+          close(pipefd[0]);
+          close(pipefd[1]);
+
+          execvp(second_arguments[0], second_arguments);
+          perror("execvp");
+          exit(EXIT_FAILURE);         
+
+        }
+
+        // The parent doesn't use the pipe
+
+        close(pipefd[0]);
+        close(pipefd[1]);
+
+        // Wait for both commands unless running in the background.
+        if (!background) {
+          foreground_pid = pid1;
+          alarm(10);
+          waitpid(pid1, NULL, 0);
+          waitpid(pid2, NULL, 0);
+
+          alarm(0);
+          foreground_pid = -1;
+
+        }
       } else{
 
-          // 4. The parent process should wait for the child to complete unless its a background process
+        pid_t pid = fork();
+
+        // Report an error if the child process cannot be created
+
+        if (pid < 0){
+          perror("fork");
+        } else if (pid == 0){
+        
+          // Replace the child process with the requested program
+          // execvp() searches the PATH env variable
+
+          execvp(arguments[0], arguments);
+
+          // If execvp() fails, execute:
+          perror("execvp() failed");
+          fprintf(stderr, "An error occurred.\n");
+          exit(EXIT_FAILURE);
+
+
+        } else{
+
+        // 4. The parent process should wait for the child to complete unless its a background process
           if (!background){
 
             foreground_pid = pid;
@@ -286,4 +412,5 @@ int main() {
   }
     // This should never be reached.
     return -1;
+}
 }
