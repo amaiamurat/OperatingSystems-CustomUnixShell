@@ -217,7 +217,8 @@ int main() {
         execvp(arguments[0], arguments);
 
         // If execvp() fails, execute:
-        perror(arguments[0]);
+        perror("execvp() failed");
+        fprintf(stderr, "An error occurred.\n");
         exit(EXIT_FAILURE);
 
 
