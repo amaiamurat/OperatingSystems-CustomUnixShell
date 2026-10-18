@@ -25,8 +25,24 @@ void sigint_handler(int sig){
 
 }
 
+// Store the ID of the foreground process 
+
+pid_t foreground_pid = -1;
+
+// Integrate 10-sec timeout
+
+void timeout_handler(int sig){
+
+  (void)sig;
+
+  if (foreground_pid > 0){
+    kill(foreground_pid, SIGKILL);
+  }
+}
+
 int main() {
 
+  signal(SIGALRM, timeout_handler);
   signal(SIGINT, sigint_handler);
   // Access the env variables inherited by the shell
    
@@ -243,7 +259,13 @@ int main() {
 
           // 4. The parent process should wait for the child to complete unless its a background process
           if (!background){
+
+            foreground_pid = pid;
+            alarm(10);
             waitpid(pid, NULL, 0);
+            alarm(0);
+            foreground_pid = -1;
+
           }
       }
     }
