@@ -17,8 +17,17 @@ char delimiters[] = " \t\r\n";
 
 extern char **environ;
 
+// Task 4: Prevent the shell from quitting when CTRL-C is hit
+void sigint_handler(int sig){
+
+  (void)sig;
+  write(STDOUT_FILENO,"\n",1);
+
+}
 
 int main() {
+
+  signal(SIGINT, sigint_handler);
   // Access the env variables inherited by the shell
    
   char command_line[MAX_COMMAND_LINE_LEN];
